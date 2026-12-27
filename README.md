@@ -39,7 +39,7 @@ Cara mengarahkan domain ke VPS:
 
 ## Cara install
 
-Upload `install.sh`, `menu.sh`, dan `izin.txt` ke repo GitHub Anda,
+Upload `install.sh` dan `menu.sh` ke repo GitHub Anda,
 lalu jalankan perintah satu baris ini di VPS sebagai root.
 Ganti `USERNAME` dan `REPO` dengan akun dan nama repo Anda sendiri:
 
@@ -115,10 +115,13 @@ lalu scan QR dari aplikasi WireGuard di HP.
 - **Jangan upload** akun/config/backup ke GitHub publik.
   Repo script ini boleh publik karena tidak berisi rahasia,
   tetapi file hasil install di VPS tidak boleh ikut terupload.
-- Root hanya bisa login SSH memakai **kunci** setelah install
-  (password root dimatikan untuk SSH). Pastikan kunci SSH Anda
-  sudah terpasang sebelum keluar, atau buat akun SSH biasa lewat
-  menu untuk login berikutnya.
+- **Login password root aktif** setelah install, supaya Anda tetap
+  bisa masuk dari HP tanpa kunci SSH. Password root **tidak diubah**
+  oleh script ini. Wajib pakai password root yang kuat dan jangan
+  dibagikan. Nanti bila sudah punya kunci SSH, matikan login
+  password root dengan perintah:
+  `sed -i 's/PermitRootLogin.*/PermitRootLogin prohibit-password/' /etc/ssh/sshd_config.d/99-vps-pro.conf`
+  lalu `systemctl restart ssh`.
 - Ganti password akun awal `user1` dengan membuat akun baru lewat
   menu dan menghapus akun awal bila server dipakai orang lain.
 - Perbarui sistem berkala: `apt-get update && apt-get upgrade`.
@@ -141,62 +144,49 @@ github.com/apernet/hysteria, certbot dan wireguard dari apt.
 - Installer aman dijalankan ulang untuk perbaikan; akun lama
   dipertahankan.
 
-## Masa aktif per IP (untuk penjual)
+## Bebas install, tanpa masa aktif
 
-Script ini memakai sistem **izin per IP VPS**. Setiap kali
-`install.sh` dijalankan dan setiap kali `menu` dibuka, script
-mengambil IP publik VPS, lalu membaca daftar izin `izin.txt`
-dari repo GitHub penjual:
+Script ini bebas install di VPS mana pun tanpa masa aktif
+per IP. Tidak ada daftar izin yang perlu dikelola; siapa pun
+yang punya file script bisa langsung menjalankannya di VPS
+miliknya sendiri.
 
-`https://raw.githubusercontent.com/ismailalamri77-ux/Script-vpn-Devxyz123/main/izin.txt`
+Paket ini berisi 4 file: `install.sh`, `menu.sh`, `README.md`,
+dan `PANDUAN.txt`. Yang diupload ke GitHub cukup `install.sh`
+dan `menu.sh` (di root repo).
 
-Format satu baris per pembeli di `izin.txt`:
+## Tidak bisa login setelah install
 
-```
-103.123.45.67 2027-01-27 Budi
-```
+Tenang, password root **tidak diubah** oleh script ini. Login root
+pakai password tetap bisa. Kalau tetap tidak bisa masuk, cek ini
+satu per satu:
 
-Artinya IP `103.123.45.67` milik Budi aktif sampai 27 Januari 2027.
-Baris diawali tanda `#` adalah komentar dan tidak dibaca.
+1. **Huruf besar/kecil**: password peka huruf besar dan kecil.
+   Keyboard HP sering mengubah huruf pertama jadi huruf besar
+   sendiri. Matikan kapital otomatis, lalu ketik ulang pelan-pelan.
+2. **Username dan port**: username harus `root`, port SSH `22`.
+   Hostname isi IP VPS Anda.
+3. **Lupa password**: reset password root dari panel penyedia VPS
+   Anda (menu reset password / rebuild). Password baru biasanya
+   dikirim ke email atau tampil di panel.
+4. **Login lewat console panel**: di panel penyedia VPS ada menu
+   Console / VNC. Buka dari browser HP, login sebagai root di sana.
+   Console ini tetap bisa dipakai walaupun SSH bermasalah.
+5. **Terlanjur install versi lama** yang mematikan login password
+   root: masuk lewat console panel sebagai root, lalu jalankan:
 
-Cara mengelola pembeli:
+   ```bash
+   sed -i 's/PermitRootLogin.*/PermitRootLogin yes/' /etc/ssh/sshd_config.d/99-vps-pro.conf
+   systemctl restart ssh
+   ```
 
-- **Pembeli baru**: minta IP VPS pembeli, tambahkan satu baris
-  baru di `izin.txt`, lalu simpan/commit di GitHub. Setelah itu
-  pembeli baru bisa menjalankan install.
-- **Perpanjang**: ubah tanggal habis di baris pembeli itu jadi
-  tanggal baru, simpan/commit.
-- **Hentikan**: hapus baris pembeli itu atau ubah tanggalnya
-  jadi tanggal yang sudah lewat, simpan/commit.
-- **Pembeli ganti VPS/IP**: ganti IP di barisnya dengan IP baru.
+   Setelah itu login root pakai password bisa lagi dari Termius
+   atau Termux.
+6. **Ganti password root** bila mau password baru: masuk lewat
+   console panel sebagai root, ketik `passwd`, lalu isi password
+   baru dua kali. Saat mengetik password, layar tidak menampilkan
+   huruf apa pun, itu normal. Tekan Enter setelah selesai.
 
-Kalau IP belum terdaftar atau masa aktif sudah lewat, script
-berhenti dan menampilkan IP VPS pembeli beserta kontak penjual
-untuk perpanjangan. **Ganti kontak placeholder**
-`https://t.me/USERNAME_TELEGRAM_KAMU` di variabel `KONTAK`
-pada `install.sh` dan `menu.sh` dengan kontak Anda sendiri.
-
-Untuk VPS Anda sendiri, isi variabel `IZIN_OWNER_IP` di kedua
-script dengan IP VPS Anda agar selalu lolos tanpa masa aktif.
-
-Kalau daftar izin tidak bisa diunduh (GitHub/jaringan gangguan),
-script memakai cache lokal `/etc/vps-pro/izin.cache` dari cek
-berhasil terakhir. Pembeli yang masih aktif tetap bisa jalan;
-yang belum pernah lolos cek atau cache-nya sudah lewat tanggal
-tetap ditolak sampai daftar izin bisa diunduh lagi.
-
-Contoh harga jual yang umum (perkiraan pasar, **bukan janji
-laku**): 1 bulan Rp10.000–Rp25.000, 3 bulan Rp25.000–Rp50.000,
-1 tahun Rp75.000–Rp150.000, permanen Rp200.000–Rp500.000.
-Untuk permanen, isi tanggal habis yang sangat jauh,
-contoh `2099-12-31`.
-
-Catatan jujur: sistem izin per IP ini **bisa diakali** orang
-yang paham script, karena file script terbuka dan bisa diubah.
-Untuk jualan kecil-kecilan cara ini yang paling umum dipakai
-dan cukup, tetapi jangan anggap sebagai pengaman mutlak.
-IP pembeli di `izin.txt` juga terlihat publik karena repo
-publik; jangan tulis data pribadi lain di file itu.
-
-File yang harus diupload ulang ke GitHub setelah perubahan ini:
-`install.sh`, `menu.sh`, dan `izin.txt` (ketiganya di root repo).
+Akun SSH untuk pemakai biasa dibuat lewat perintah `menu`,
+password-nya beda dengan password root. Ringkasan akun ada di
+`/root/akun-vps.txt`.

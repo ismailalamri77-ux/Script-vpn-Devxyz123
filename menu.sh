@@ -6,6 +6,7 @@
 #  WireGuard, Hysteria2, status layanan, backup/restore,
 #  ganti domain/SSL, info server.
 #  Aksi destruktif selalu minta konfirmasi ketik: ya
+#  Bebas dipakai di VPS mana pun, tanpa masa aktif.
 # ============================================================
 set -uo pipefail
 
@@ -14,15 +15,6 @@ DB_FILE="$APP_DIR/users.db"
 STATE_FILE="$APP_DIR/state.env"
 AKUN_FILE="/root/akun-vps.txt"
 
-# ---------- Masa aktif per IP (untuk penjual) ----------
-# Daftar izin pembeli, dibaca script setiap install dan buka menu.
-IZIN_URL="https://raw.githubusercontent.com/ismailalamri77-ux/Script-vpn-Devxyz123/main/izin.txt"
-# GANTI dengan kontak Anda sendiri, ditampilkan saat masa aktif habis.
-KONTAK="https://t.me/USERNAME_TELEGRAM_KAMU"
-# Isi IP VPS Anda sendiri agar selalu lolos tanpa masa aktif.
-# Contoh: IZIN_OWNER_IP="103.123.45.67"  (kosongkan bila tidak dipakai)
-IZIN_OWNER_IP=""
-IZIN_CACHE="/etc/vps-pro/izin.cache"
 
 [[ $EUID -eq 0 ]] || { echo "Menu harus dijalankan sebagai root."; exit 1; }
 mkdir -p "$APP_DIR"; touch "$DB_FILE"
@@ -32,91 +24,6 @@ DOMAIN="${SAVED_DOMAIN:-}"
 PUBLIC_IP="${SAVED_IP:-$(curl -fsS4 --max-time 8 https://api.ipify.org 2>/dev/null || hostname -I | awk '{print $1}')}"
 HOST_SHOW="${DOMAIN:-$PUBLIC_IP}"
 
-# --- Cek masa aktif per IP: mulai ---
-# Daftar izin dibaca dari izin.txt di repo GitHub penjual.
-# Format satu baris per pembeli: IP_VPS TANGGAL_HABIS NAMA
-# Contoh: 103.123.45.67 2027-01-27 Budi
-# Baris diawali tanda # adalah komentar dan tidak dibaca.
-fetch_url() { # url -> isi di stdout, gagal bila tidak terjangkau
-  if command -v curl >/dev/null 2>&1; then
-    curl -fsSL --max-time 10 "$1" 2>/dev/null
-  elif command -v wget >/dev/null 2>&1; then
-    wget -qO- --timeout=10 --tries=1 "$1" 2>/dev/null
-  else
-    return 1
-  fi
-}
-izin_ditolak() { # alasan ip tanggal_habis(boleh kosong)
-  echo "============================================================"
-  echo "  MASA AKTIF SCRIPT $1"
-  echo "  IP VPS Anda   : $2"
-  [[ -n "${3:-}" ]] && echo "  Aktif sampai  : $3"
-  echo "  Untuk daftar / perpanjang masa aktif, hubungi penjual:"
-  echo "  $KONTAK"
-  echo "  Sebutkan IP VPS di atas saat menghubungi penjual."
-  echo "============================================================"
-  exit 1
-}
-izin_lolos() { # nama tanggal_habis keterangan
-  local sisa=""
-  if sisa_hari="$(date -d "$2" +%s 2>/dev/null)" && hari_ini_s="$(date -d "$(date +%F)" +%s 2>/dev/null)"; then
-    sisa=" (sisa $(( (sisa_hari - hari_ini_s) / 86400 )) hari)"
-  fi
-  echo "[OK] Masa aktif script: $1, aktif sampai $2$sisa$3"
-}
-cek_izin() {
-  local ip data baris_ip baris_tanggal baris_nama
-  local izin_tanggal="" izin_nama="" hari_ini
-  hari_ini="$(date +%F)"
-  ip="$(fetch_url "https://api.ipify.org" | tr -d '[:space:]')"
-  [[ -z "$ip" ]] && ip="${PUBLIC_IP:-$(hostname -I 2>/dev/null | awk '{print $1}')}"
-  if [[ -z "$ip" ]]; then
-    echo "[PERINGATAN] IP publik VPS tidak terdeteksi, cek masa aktif dilewati."
-    return 0
-  fi
-  PUBLIC_IP="$ip"
-  # Jalan pemilik: IP VPS penjual sendiri selalu lolos.
-  if [[ -n "$IZIN_OWNER_IP" && "$ip" == "$IZIN_OWNER_IP" ]]; then
-    echo "[OK] IP pemilik terdeteksi ($ip), masa aktif tidak dibatasi."
-    return 0
-  fi
-  if data="$(fetch_url "$IZIN_URL")" && [[ -n "$data" ]]; then
-    while read -r baris_ip baris_tanggal baris_nama; do
-      [[ -z "${baris_ip:-}" || "$baris_ip" == \#* ]] && continue
-      if [[ "$baris_ip" == "$ip" ]]; then
-        izin_tanggal="$baris_tanggal"
-        izin_nama="${baris_nama:-Pembeli}"
-        break
-      fi
-    done <<<"$data"
-    if [[ -z "$izin_tanggal" ]]; then
-      rm -f "$IZIN_CACHE"
-      izin_ditolak "BELUM TERDAFTAR" "$ip" ""
-    fi
-    if [[ ! "$izin_tanggal" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || [[ "$hari_ini" > "$izin_tanggal" ]]; then
-      rm -f "$IZIN_CACHE"
-      izin_ditolak "SUDAH HABIS" "$ip" "$izin_tanggal"
-    fi
-    # Simpan cache agar gangguan GitHub sesaat tidak mengunci pembeli aktif.
-    mkdir -p "$(dirname "$IZIN_CACHE")" 2>/dev/null || true
-    printf '%s %s %s\n' "$ip" "$izin_tanggal" "$izin_nama" >"$IZIN_CACHE" 2>/dev/null || true
-    chmod 600 "$IZIN_CACHE" 2>/dev/null || true
-    izin_lolos "$izin_nama" "$izin_tanggal" ""
-    return 0
-  fi
-  # Daftar izin tidak terjangkau: pakai cache lokal yang masih berlaku.
-  echo "[PERINGATAN] Daftar izin tidak bisa diunduh (jaringan/GitHub gangguan)."
-  if [[ -r "$IZIN_CACHE" ]]; then
-    read -r baris_ip baris_tanggal baris_nama <"$IZIN_CACHE" || true
-    if [[ "${baris_ip:-}" == "$ip" && "${baris_tanggal:-}" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ && ! "$hari_ini" > "$baris_tanggal" ]]; then
-      izin_lolos "${baris_nama:-Pembeli}" "$baris_tanggal" " [dari cache lokal]"
-      return 0
-    fi
-  fi
-  izin_ditolak "TIDAK BISA DIPERIKSA" "$ip" ""
-}
-# --- Cek masa aktif per IP: selesai ---
-cek_izin
 
 pause() { read -rp "Tekan Enter untuk kembali ke menu..." _; }
 confirm() {

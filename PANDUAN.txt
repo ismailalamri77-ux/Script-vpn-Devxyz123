@@ -33,7 +33,7 @@ Anda masuk ke terminal VPS.
 
 === 4. UPLOAD SCRIPT KE GITHUB BARU ===
 Buat repo GitHub baru, contoh nama script-vps-profesional.
-Upload file install.sh, menu.sh, dan izin.txt ke repo itu.
+Upload file install.sh dan menu.sh ke repo itu.
 Jangan upload file akun, config, atau backup ke GitHub.
 Catat username GitHub dan nama repo Anda.
 
@@ -88,33 +88,41 @@ Cek IP berubah dengan membuka situs cek IP di browser.
 === 9. KEAMANAN ===
 Jangan bagikan password, UUID, private key, atau QR ke orang lain.
 Jangan upload akun dan backup ke GitHub publik.
-Root hanya bisa login pakai kunci SSH setelah install.
-Buat akun SSH biasa lewat menu untuk login berikutnya.
+Login password root tetap aktif setelah install.
+Password root tidak diubah oleh script ini.
+Wajib password root kuat, jangan dibagikan ke siapa pun.
+Akun SSH biasa dibuat lewat menu, password-nya beda dari root.
 Kalau ada layanan gagal, buka menu lalu pilih 8 status layanan.
 Script ini belum diuji di VPS asli Anda, coba di VPS baru dulu.
 
-=== 10. MASA AKTIF PER IP (UNTUK PENJUAL) ===
-Script ini memakai izin per IP VPS pembeli.
-Upload juga file izin.txt ke repo GitHub yang sama.
-Isi izin.txt satu baris per pembeli.
-Contoh: 103.123.45.67 2027-01-27 Budi
-Artinya IP itu aktif sampai 27 Januari 2027.
-Pembeli baru: tambahkan baris IP dia di izin.txt di GitHub.
-Perpanjang: ubah tanggal habisnya jadi tanggal baru.
-Hentikan: hapus barisnya atau jadikan tanggalnya sudah lewat.
-Setiap habis mengubah izin.txt, simpan atau commit di GitHub.
-Pembeli yang belum terdaftar atau sudah habis akan ditolak script.
-Script menampilkan IP VPS pembeli dan kontak penjual.
-Ganti kontak https://t.me/USERNAME_TELEGRAM_KAMU di install.sh dan menu.sh.
-Isi kontak Telegram atau WhatsApp Anda sendiri.
-Untuk VPS Anda sendiri, isi IZIN_OWNER_IP di kedua script.
-Isi dengan IP VPS Anda agar selalu lolos tanpa masa aktif.
-Kalau GitHub gangguan, script memakai cache izin terakhir di VPS.
-Pembeli yang masih aktif tetap bisa jalan dari cache itu.
-Contoh harga: 1 bulan Rp10.000 sampai Rp25.000.
-3 bulan Rp25.000 sampai Rp50.000.
-1 tahun Rp75.000 sampai Rp150.000.
-Permanen Rp200.000 sampai Rp500.000, tanggal habis isi 2099-12-31.
-Harga itu perkiraan pasar, bukan janji pasti laku.
-Catatan: sistem per IP bisa diakali orang yang paham script.
-File yang diupload ulang ke GitHub: install.sh, menu.sh, izin.txt.
+=== 10. BEBAS INSTALL, TANPA MASA AKTIF ===
+Script ini bebas install di VPS mana pun.
+Tidak ada masa aktif per IP dan tidak ada daftar izin.
+Siapa pun yang punya file script bisa langsung install.
+Paket ini berisi 4 file: install.sh, menu.sh, README.md, PANDUAN.txt.
+Yang diupload ke GitHub cukup install.sh dan menu.sh.
+
+=== 11. TIDAK BISA LOGIN SETELAH INSTALL ===
+Tenang, password root tidak diubah oleh script ini.
+Login root pakai password tetap bisa.
+Cek huruf besar dan kecil password Anda.
+Keyboard HP sering mengubah huruf pertama jadi besar sendiri.
+Matikan kapital otomatis, ketik ulang pelan-pelan.
+Username harus root, port SSH 22, hostname IP VPS Anda.
+Kalau lupa password, reset dari panel penyedia VPS.
+Password baru biasanya dikirim ke email atau tampil di panel.
+Kalau SSH tetap bermasalah, buka console panel penyedia VPS.
+Menu console atau VNC ada di panel, buka dari browser HP.
+Login sebagai root di console itu.
+Kalau terlanjur install versi lama, jalankan perintah ini di console:
+sed -i 's/PermitRootLogin.*/PermitRootLogin yes/' /etc/ssh/sshd_config.d/99-vps-pro.conf
+Tekan Enter.
+Lalu jalankan perintah ini:
+systemctl restart ssh
+Tekan Enter.
+Setelah itu login root pakai password bisa lagi dari Termius.
+Kalau mau ganti password root, ketik perintah: passwd
+Isi password baru, tekan Enter.
+Isi sekali lagi password yang sama, tekan Enter.
+Saat mengetik password layar tidak menampilkan huruf, itu normal.
+Ringkasan akun ada di file /root/akun-vps.txt.

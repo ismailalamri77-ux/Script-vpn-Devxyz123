@@ -7,6 +7,7 @@
 #  UDPGW (BadVPN), SlowDNS opsional (iodine), Nginx+SSL.
 #  Semua password/UUID/kunci dibuat acak di VPS saat install.
 #  Tidak ada password/token/private key yang ditanam di script.
+#  Bebas install di VPS mana pun, tanpa masa aktif.
 # ============================================================
 set -uo pipefail
 
@@ -22,15 +23,6 @@ USE_SLOWDNS="tidak"
 SLOWDNS_NS=""
 PUBLIC_IP=""
 
-# ---------- Masa aktif per IP (untuk penjual) ----------
-# Daftar izin pembeli, dibaca script setiap install dan buka menu.
-IZIN_URL="https://raw.githubusercontent.com/ismailalamri77-ux/Script-vpn-Devxyz123/main/izin.txt"
-# GANTI dengan kontak Anda sendiri, ditampilkan saat masa aktif habis.
-KONTAK="https://t.me/USERNAME_TELEGRAM_KAMU"
-# Isi IP VPS Anda sendiri agar selalu lolos tanpa masa aktif.
-# Contoh: IZIN_OWNER_IP="103.123.45.67"  (kosongkan bila tidak dipakai)
-IZIN_OWNER_IP=""
-IZIN_CACHE="/etc/vps-pro/izin.cache"
 
 log()  { echo -e "\e[1;32m[OK]\e[0m $*"; }
 info() { echo -e "\e[1;34m[INFO]\e[0m $*"; }
@@ -40,94 +32,9 @@ die()  { echo -e "\e[1;31m[GAGAL]\e[0m $*" >&2; exit 1; }
 rand_pass() { tr -dc 'A-Za-z0-9' </dev/urandom | head -c 16; echo; }
 new_uuid()  { cat /proc/sys/kernel/random/uuid; }
 
-# --- Cek masa aktif per IP: mulai ---
-# Daftar izin dibaca dari izin.txt di repo GitHub penjual.
-# Format satu baris per pembeli: IP_VPS TANGGAL_HABIS NAMA
-# Contoh: 103.123.45.67 2027-01-27 Budi
-# Baris diawali tanda # adalah komentar dan tidak dibaca.
-fetch_url() { # url -> isi di stdout, gagal bila tidak terjangkau
-  if command -v curl >/dev/null 2>&1; then
-    curl -fsSL --max-time 10 "$1" 2>/dev/null
-  elif command -v wget >/dev/null 2>&1; then
-    wget -qO- --timeout=10 --tries=1 "$1" 2>/dev/null
-  else
-    return 1
-  fi
-}
-izin_ditolak() { # alasan ip tanggal_habis(boleh kosong)
-  echo "============================================================"
-  echo "  MASA AKTIF SCRIPT $1"
-  echo "  IP VPS Anda   : $2"
-  [[ -n "${3:-}" ]] && echo "  Aktif sampai  : $3"
-  echo "  Untuk daftar / perpanjang masa aktif, hubungi penjual:"
-  echo "  $KONTAK"
-  echo "  Sebutkan IP VPS di atas saat menghubungi penjual."
-  echo "============================================================"
-  exit 1
-}
-izin_lolos() { # nama tanggal_habis keterangan
-  local sisa=""
-  if sisa_hari="$(date -d "$2" +%s 2>/dev/null)" && hari_ini_s="$(date -d "$(date +%F)" +%s 2>/dev/null)"; then
-    sisa=" (sisa $(( (sisa_hari - hari_ini_s) / 86400 )) hari)"
-  fi
-  echo "[OK] Masa aktif script: $1, aktif sampai $2$sisa$3"
-}
-cek_izin() {
-  local ip data baris_ip baris_tanggal baris_nama
-  local izin_tanggal="" izin_nama="" hari_ini
-  hari_ini="$(date +%F)"
-  ip="$(fetch_url "https://api.ipify.org" | tr -d '[:space:]')"
-  [[ -z "$ip" ]] && ip="${PUBLIC_IP:-$(hostname -I 2>/dev/null | awk '{print $1}')}"
-  if [[ -z "$ip" ]]; then
-    echo "[PERINGATAN] IP publik VPS tidak terdeteksi, cek masa aktif dilewati."
-    return 0
-  fi
-  PUBLIC_IP="$ip"
-  # Jalan pemilik: IP VPS penjual sendiri selalu lolos.
-  if [[ -n "$IZIN_OWNER_IP" && "$ip" == "$IZIN_OWNER_IP" ]]; then
-    echo "[OK] IP pemilik terdeteksi ($ip), masa aktif tidak dibatasi."
-    return 0
-  fi
-  if data="$(fetch_url "$IZIN_URL")" && [[ -n "$data" ]]; then
-    while read -r baris_ip baris_tanggal baris_nama; do
-      [[ -z "${baris_ip:-}" || "$baris_ip" == \#* ]] && continue
-      if [[ "$baris_ip" == "$ip" ]]; then
-        izin_tanggal="$baris_tanggal"
-        izin_nama="${baris_nama:-Pembeli}"
-        break
-      fi
-    done <<<"$data"
-    if [[ -z "$izin_tanggal" ]]; then
-      rm -f "$IZIN_CACHE"
-      izin_ditolak "BELUM TERDAFTAR" "$ip" ""
-    fi
-    if [[ ! "$izin_tanggal" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || [[ "$hari_ini" > "$izin_tanggal" ]]; then
-      rm -f "$IZIN_CACHE"
-      izin_ditolak "SUDAH HABIS" "$ip" "$izin_tanggal"
-    fi
-    # Simpan cache agar gangguan GitHub sesaat tidak mengunci pembeli aktif.
-    mkdir -p "$(dirname "$IZIN_CACHE")" 2>/dev/null || true
-    printf '%s %s %s\n' "$ip" "$izin_tanggal" "$izin_nama" >"$IZIN_CACHE" 2>/dev/null || true
-    chmod 600 "$IZIN_CACHE" 2>/dev/null || true
-    izin_lolos "$izin_nama" "$izin_tanggal" ""
-    return 0
-  fi
-  # Daftar izin tidak terjangkau: pakai cache lokal yang masih berlaku.
-  echo "[PERINGATAN] Daftar izin tidak bisa diunduh (jaringan/GitHub gangguan)."
-  if [[ -r "$IZIN_CACHE" ]]; then
-    read -r baris_ip baris_tanggal baris_nama <"$IZIN_CACHE" || true
-    if [[ "${baris_ip:-}" == "$ip" && "${baris_tanggal:-}" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ && ! "$hari_ini" > "$baris_tanggal" ]]; then
-      izin_lolos "${baris_nama:-Pembeli}" "$baris_tanggal" " [dari cache lokal]"
-      return 0
-    fi
-  fi
-  izin_ditolak "TIDAK BISA DIPERIKSA" "$ip" ""
-}
-# --- Cek masa aktif per IP: selesai ---
 
 # ---------- Pemeriksaan awal ----------
 [[ $EUID -eq 0 ]] || die "Script harus dijalankan sebagai root. Login sebagai root lalu ulangi."
-cek_izin
 [[ -r /etc/os-release ]] || die "Tidak bisa membaca /etc/os-release."
 # shellcheck disable=SC1091
 . /etc/os-release
@@ -281,16 +188,31 @@ TROJAN_PASS="$(get_cred trojan)"; SS_PASS="$(get_cred shadowsocks)"
 # ---------- SSH & Dropbear ----------
 info "Mengatur SSH (22) dan Dropbear (109, 143)..."
 mkdir -p /etc/ssh/sshd_config.d
+# Cadangkan konfigurasi SSH lama sebelum diubah (sekali saja,
+# agar cadangan asli tidak tertimpa saat install ulang).
+SSH_BACKUP_DIR="/etc/vps-pro/backup-ssh"
+mkdir -p "$SSH_BACKUP_DIR"
+if [[ ! -f "$SSH_BACKUP_DIR/sshd_config.asli" && -f /etc/ssh/sshd_config ]]; then
+  cp -a /etc/ssh/sshd_config "$SSH_BACKUP_DIR/sshd_config.asli"
+fi
+if [[ ! -f "$SSH_BACKUP_DIR/99-vps-pro.conf.lama" && -f /etc/ssh/sshd_config.d/99-vps-pro.conf ]]; then
+  cp -a /etc/ssh/sshd_config.d/99-vps-pro.conf "$SSH_BACKUP_DIR/99-vps-pro.conf.lama"
+fi
+log "Konfigurasi SSH lama dicadangkan di $SSH_BACKUP_DIR"
 cat >/etc/ssh/sshd_config.d/99-vps-pro.conf <<'EOF'
 Port 22
-PermitRootLogin prohibit-password
+PermitRootLogin yes
 PasswordAuthentication yes
 MaxAuthTries 5
 ClientAliveInterval 120
 ClientAliveCountMax 3
 EOF
-# Catatan: PermitRootLogin prohibit-password = root hanya pakai kunci.
-# Akun SSH biasa (dibuat lewat menu) tetap bisa login password.
+# Catatan: PermitRootLogin yes = root tetap bisa login pakai password,
+# karena pemilik mengelola VPS dari HP dan belum tentu punya kunci SSH.
+# Script ini TIDAK mengubah password root. Wajib password root kuat.
+# Nanti bila sudah punya kunci SSH, matikan login password root dengan
+# mengubah baris di atas menjadi: PermitRootLogin prohibit-password
+# lalu jalankan: systemctl restart ssh
 systemctl restart ssh 2>/dev/null || systemctl restart sshd 2>/dev/null || warn "Restart SSH gagal, cek: systemctl status ssh"
 
 cat >/etc/default/dropbear <<'EOF'
@@ -873,10 +795,16 @@ echo "  Ringkasan akun : $AKUN_FILE"
 echo "  Buka menu      : ketik  menu"
 echo "  WireGuard QR   : menu > WireGuard"
 echo "  Cek layanan    : menu > Status layanan"
+echo "  Password root  : TIDAK diubah script, tetap password lama Anda"
+echo "  Login root     : tetap bisa pakai password (port 22)"
+echo "  Akun SSH       : dibuat lewat perintah  menu"
 echo "============================================================"
 if [[ "$SSL_MODE" != "letsencrypt" ]]; then
   warn "SSL masih self-signed. Arahkan domain ke $PUBLIC_IP lalu jalankan menu > Ganti domain/SSL."
 fi
-warn "Root sekarang hanya bisa login pakai kunci SSH (bukan password)."
-warn "Pastikan kunci SSH Anda sudah terpasang sebelum keluar dari sesi ini,"
-warn "atau buat akun SSH biasa lewat menu untuk login berikutnya."
+warn "Login password root AKTIF: root tetap bisa login pakai password."
+warn "Password root TIDAK diubah oleh script ini."
+warn "Wajib pakai password root yang kuat dan jangan dibagikan."
+warn "Nanti bila sudah punya kunci SSH, matikan login password root:"
+warn "  sed -i 's/PermitRootLogin.*/PermitRootLogin prohibit-password/' /etc/ssh/sshd_config.d/99-vps-pro.conf"
+warn "  systemctl restart ssh"
