@@ -39,4 +39,3 @@
 
 # Tulis baris pembeli asli di bawah baris ini:
 139.59.247.157 2099-12-31 Pembeli1
-139.59.247.157 2027-01-27 Budi
