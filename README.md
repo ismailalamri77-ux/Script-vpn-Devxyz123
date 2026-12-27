@@ -39,7 +39,7 @@ Cara mengarahkan domain ke VPS:
 
 ## Cara install
 
-Upload `install.sh` dan `menu.sh` ke repo GitHub **baru** Anda,
+Upload `install.sh`, `menu.sh`, dan `izin.txt` ke repo GitHub Anda,
 lalu jalankan perintah satu baris ini di VPS sebagai root.
 Ganti `USERNAME` dan `REPO` dengan akun dan nama repo Anda sendiri:
 
@@ -140,3 +140,63 @@ github.com/apernet/hysteria, certbot dan wireguard dari apt.
   port 80 tidak diblokir, lalu `menu` > `14) Ganti domain / SSL`
 - Installer aman dijalankan ulang untuk perbaikan; akun lama
   dipertahankan.
+
+## Masa aktif per IP (untuk penjual)
+
+Script ini memakai sistem **izin per IP VPS**. Setiap kali
+`install.sh` dijalankan dan setiap kali `menu` dibuka, script
+mengambil IP publik VPS, lalu membaca daftar izin `izin.txt`
+dari repo GitHub penjual:
+
+`https://raw.githubusercontent.com/ismailalamri77-ux/Script-vpn-Devxyz123/main/izin.txt`
+
+Format satu baris per pembeli di `izin.txt`:
+
+```
+103.123.45.67 2027-01-27 Budi
+```
+
+Artinya IP `103.123.45.67` milik Budi aktif sampai 27 Januari 2027.
+Baris diawali tanda `#` adalah komentar dan tidak dibaca.
+
+Cara mengelola pembeli:
+
+- **Pembeli baru**: minta IP VPS pembeli, tambahkan satu baris
+  baru di `izin.txt`, lalu simpan/commit di GitHub. Setelah itu
+  pembeli baru bisa menjalankan install.
+- **Perpanjang**: ubah tanggal habis di baris pembeli itu jadi
+  tanggal baru, simpan/commit.
+- **Hentikan**: hapus baris pembeli itu atau ubah tanggalnya
+  jadi tanggal yang sudah lewat, simpan/commit.
+- **Pembeli ganti VPS/IP**: ganti IP di barisnya dengan IP baru.
+
+Kalau IP belum terdaftar atau masa aktif sudah lewat, script
+berhenti dan menampilkan IP VPS pembeli beserta kontak penjual
+untuk perpanjangan. **Ganti kontak placeholder**
+`https://t.me/USERNAME_TELEGRAM_KAMU` di variabel `KONTAK`
+pada `install.sh` dan `menu.sh` dengan kontak Anda sendiri.
+
+Untuk VPS Anda sendiri, isi variabel `IZIN_OWNER_IP` di kedua
+script dengan IP VPS Anda agar selalu lolos tanpa masa aktif.
+
+Kalau daftar izin tidak bisa diunduh (GitHub/jaringan gangguan),
+script memakai cache lokal `/etc/vps-pro/izin.cache` dari cek
+berhasil terakhir. Pembeli yang masih aktif tetap bisa jalan;
+yang belum pernah lolos cek atau cache-nya sudah lewat tanggal
+tetap ditolak sampai daftar izin bisa diunduh lagi.
+
+Contoh harga jual yang umum (perkiraan pasar, **bukan janji
+laku**): 1 bulan Rp10.000–Rp25.000, 3 bulan Rp25.000–Rp50.000,
+1 tahun Rp75.000–Rp150.000, permanen Rp200.000–Rp500.000.
+Untuk permanen, isi tanggal habis yang sangat jauh,
+contoh `2099-12-31`.
+
+Catatan jujur: sistem izin per IP ini **bisa diakali** orang
+yang paham script, karena file script terbuka dan bisa diubah.
+Untuk jualan kecil-kecilan cara ini yang paling umum dipakai
+dan cukup, tetapi jangan anggap sebagai pengaman mutlak.
+IP pembeli di `izin.txt` juga terlihat publik karena repo
+publik; jangan tulis data pribadi lain di file itu.
+
+File yang harus diupload ulang ke GitHub setelah perubahan ini:
+`install.sh`, `menu.sh`, dan `izin.txt` (ketiganya di root repo).

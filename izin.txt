@@ -1,0 +1,40 @@
+# ============================================================
+#  DAFTAR IZIN MASA AKTIF SCRIPT VPS PROFESIONAL
+# ============================================================
+# File ini dibaca script (install.sh dan menu.sh) setiap kali
+# dijalankan, lewat alamat raw GitHub ini:
+# https://raw.githubusercontent.com/ismailalamri77-ux/Script-vpn-Devxyz123/main/izin.txt
+#
+# Format satu baris per pembeli:
+# IP_VPS TANGGAL_HABIS NAMA
+# Tanggal format tahun-bulan-tanggal. Nama tanpa spasi.
+#
+# Cara menambah pembeli baru:
+#   Tulis satu baris baru di bawah, contohnya seperti ini
+#   (hapus tanda # di depannya):
+# 103.123.45.67 2027-01-27 Budi
+#
+# Cara memperpanjang:
+#   Ubah tanggal habis di baris pembeli itu jadi tanggal baru,
+#   lalu simpan / commit file ini di GitHub.
+#
+# Cara menghentikan pembeli:
+#   Hapus baris pembeli itu, atau ubah tanggalnya jadi tanggal
+#   yang sudah lewat. Simpan / commit di GitHub.
+#
+# PERINGATAN:
+# - Baris diawali tanda # adalah komentar, tidak dibaca script.
+# - Jangan isi IP contoh di atas apa adanya; isi hanya IP VPS
+#   pembeli yang benar-benar sudah membayar.
+# - IP di file ini terlihat publik karena repo-nya publik.
+#   Itu normal untuk sistem izin per IP, tetapi jangan tulis
+#   data pribadi lain (nomor HP, email, password) di file ini.
+# - Setelah mengubah file ini di GitHub, perubahan langsung
+#   berlaku pada install / buka menu berikutnya di VPS pembeli.
+# ============================================================
+
+# Contoh baris pembeli (masih komentar, belum aktif):
+# 103.123.45.67 2027-01-27 Budi
+# 103.123.45.68 2027-02-27 Sari
+
+# Tulis baris pembeli asli di bawah baris ini:
