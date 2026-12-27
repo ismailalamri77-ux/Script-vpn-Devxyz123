@@ -38,3 +38,4 @@
 # 103.123.45.68 2027-02-27 Sari
 
 # Tulis baris pembeli asli di bawah baris ini:
+139.59.247.157 2027-01-27 Budi
