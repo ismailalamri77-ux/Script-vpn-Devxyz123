@@ -5,6 +5,9 @@
 #  Layanan: SSH, Dropbear, SSH WebSocket, Xray (VMess/VLESS/
 #  Trojan WS+gRPC), Shadowsocks, WireGuard, Hysteria2,
 #  UDPGW (BadVPN), SlowDNS opsional (iodine), Nginx+SSL.
+#  Menu 3 kolom [01]-[28]: trial, auto reboot, Reality (menu 27),
+#  ZiVPN UDP dari rilis resmi zahidbd2/udp-zivpn (menu 28),
+#  bot Telegram admin (menu 24), hapus expired otomatis harian.
 #  Semua password/UUID/kunci dibuat acak di VPS saat install.
 #  Tidak ada password/token/private key yang ditanam di script.
 #  Bebas install di VPS mana pun, tanpa masa aktif.
@@ -127,7 +130,7 @@ apt-get update -y || die "apt-get update gagal. Cek koneksi internet VPS."
 apt-get upgrade -y || warn "apt-get upgrade ada yang gagal, lanjut dengan paket yang ada."
 apt-get install -y curl wget unzip zip jq qrencode ufw fail2ban nginx \
   dropbear wireguard-tools iptables iproute2 python3 openssl ca-certificates \
-  gnupg lsb-release cron logrotate net-tools dnsutils speedtest-cli \
+  gnupg lsb-release cron logrotate net-tools dnsutils speedtest-cli vnstat \
   || die "Gagal memasang paket dasar."
 # Paket opsional: kegagalan tidak menghentikan installer
 apt-get install -y badvpn || warn "Paket badvpn tidak tersedia, UDPGW akan dilewati."
@@ -385,14 +388,16 @@ mkdir -p /usr/local/etc/xray /var/log/xray
 # dipakai menu, supaya tambah/hapus akun selalu konsisten.
 cat >/usr/local/bin/vps-pro-xray.py <<'PYEOF'
 #!/usr/bin/env python3
-"""Buat config Xray dari /etc/vps-pro/users.db"""
-import json, os, sys
+"""Buat config Xray dari /etc/vps-pro/users.db (+ Reality bila diatur)."""
+import json, os
 
 DB = "/etc/vps-pro/users.db"
 OUT = "/usr/local/etc/xray/config.json"
+REALITY_ENV = "/etc/vps-pro/reality.env"
 
 def load():
-    users = {"vmess": [], "vless": [], "trojan": [], "shadowsocks": []}
+    users = {"vmess": [], "vless": [], "trojan": [],
+             "shadowsocks": [], "reality": []}
     if os.path.exists(DB):
         for line in open(DB):
             parts = line.strip().split("|")
@@ -400,23 +405,32 @@ def load():
                 users[parts[0]].append((parts[1], parts[2]))
     return users
 
+def load_env(path):
+    env = {}
+    if os.path.exists(path):
+        for line in open(path):
+            line = line.strip()
+            if "=" in line and not line.startswith("#"):
+                k, v = line.split("=", 1)
+                env[k.strip()] = v.strip().strip('"')
+    return env
+
 def ws_inbound(tag, port, protocol, clients, path):
-    return {"tag": tag, "listen": "127.0.0.1", "port": port, "protocol": protocol,
-            "settings": {"clients": clients},
+    return {"tag": tag, "listen": "127.0.0.1", "port": port,
+            "protocol": protocol, "settings": {"clients": clients},
             "streamSettings": {"network": "ws", "wsSettings": {"path": path}}}
 
 def grpc_inbound(tag, port, protocol, clients, service):
-    return {"tag": tag, "listen": "127.0.0.1", "port": port, "protocol": protocol,
-            "settings": {"clients": clients},
-            "streamSettings": {"network": "grpc", "grpcSettings": {"serviceName": service}}}
+    return {"tag": tag, "listen": "127.0.0.1", "port": port,
+            "protocol": protocol, "settings": {"clients": clients},
+            "streamSettings": {"network": "grpc",
+                               "grpcSettings": {"serviceName": service}}}
 
 def main():
     u = load()
     vmess = [{"id": c, "alterId": 0, "email": n} for n, c in u["vmess"]]
     vless = [{"id": c, "email": n} for n, c in u["vless"]]
     trojan = [{"password": c, "email": n} for n, c in u["trojan"]]
-    # Shadowsocks Xray: satu password per inbound, pakai akun pertama;
-    # akun tambahan dibuat sebagai inbound port berikutnya (8389, dst).
     inbounds = [
         ws_inbound("vmess-ws", 10001, "vmess", vmess, "/vmess"),
         ws_inbound("vless-ws", 10002, "vless", vless, "/vless"),
@@ -430,6 +444,25 @@ def main():
             "tag": f"ss-{name}", "port": 8388 + i, "protocol": "shadowsocks",
             "settings": {"method": "aes-256-gcm", "password": pw,
                          "network": "tcp,udp"}})
+    # VLESS Reality (menu 27): hanya bila kunci sudah dibuat di VPS.
+    r = load_env(REALITY_ENV)
+    if r.get("REALITY_PRIVATE") and r.get("REALITY_DEST"):
+        clients = [{"id": c, "flow": "xtls-rprx-vision", "email": n}
+                   for n, c in u["reality"]]
+        inbounds.append({
+            "tag": "vless-reality", "port": int(r.get("REALITY_PORT", "8443")),
+            "protocol": "vless",
+            "settings": {"clients": clients, "decryption": "none"},
+            "streamSettings": {
+                "network": "tcp", "security": "reality",
+                "realitySettings": {
+                    "show": False,
+                    "dest": r["REALITY_DEST"] + ":443",
+                    "xver": 0,
+                    "serverNames": [r["REALITY_DEST"]],
+                    "privateKey": r["REALITY_PRIVATE"],
+                    "shortIds": [r.get("REALITY_SHORTID", "")],
+                }}})
     cfg = {
         "log": {"access": "/var/log/xray/access.log",
                 "error": "/var/log/xray/error.log", "loglevel": "warning"},
@@ -437,8 +470,10 @@ def main():
         "outbounds": [{"protocol": "freedom", "tag": "direct"},
                       {"protocol": "blackhole", "tag": "blocked"}],
         "routing": {"rules": [
-            {"type": "field", "ip": ["geoip:private"], "outboundTag": "blocked"}]},
+            {"type": "field", "ip": ["geoip:private"],
+             "outboundTag": "blocked"}]},
     }
+    os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT, "w") as f:
         json.dump(cfg, f, indent=2)
     print("config Xray ditulis ke", OUT)
@@ -700,7 +735,7 @@ fi
 info "Mengatur firewall UFW dan fail2ban..."
 ufw default deny incoming >/dev/null
 ufw default allow outgoing >/dev/null
-for p in 22/tcp 80/tcp 443/tcp 109/tcp 143/tcp 8080/tcp 8388/tcp 8388/udp 51820/udp 443/udp; do
+for p in 22/tcp 80/tcp 443/tcp 109/tcp 143/tcp 8080/tcp 8388/tcp 8388/udp 51820/udp 443/udp 8443/tcp; do
   ufw allow "$p" >/dev/null
 done
 [[ "$USE_SLOWDNS" == "ya" ]] && ufw allow 53/udp >/dev/null
@@ -717,6 +752,16 @@ EOF
 systemctl enable fail2ban >/dev/null 2>&1 || true
 systemctl restart fail2ban || warn "fail2ban gagal jalan, cek: systemctl status fail2ban"
 log "UFW aktif, fail2ban menjaga SSH"
+
+# ---------- Cron hapus expired + vnstat ----------
+mkdir -p /var/log/vps-pro
+cat >/etc/cron.d/vps-pro-expired <<'EOF'
+# Hapus akun expired otomatis tiap hari 00:05 (Script VPS Profesional)
+5 0 * * * root /usr/local/bin/menu --dell-expired >>/var/log/vps-pro/expired.log 2>&1
+EOF
+chmod 644 /etc/cron.d/vps-pro-expired
+systemctl enable --now vnstat >/dev/null 2>&1 || warn "vnstat gagal jalan, menu [22] memakai /proc/net/dev."
+log "Cron hapus expired harian 00:05 dan vnstat untuk menu [22] CEK BANDWITH"
 
 # ---------- Pasang menu ----------
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -792,15 +837,18 @@ echo
 echo "============================================================"
 log "INSTALL SELESAI"
 echo "  Ringkasan akun : $AKUN_FILE"
-echo "  Buka menu      : ketik  menu"
+echo "  Buka menu      : ketik  menu  (tampilan 3 kolom [01]-[28])"
 echo "  WireGuard QR   : menu > WireGuard"
-echo "  Cek layanan    : menu > Status layanan"
+echo "  Cek layanan    : menu [12] RUNNING CEK"
+echo "  Reality        : menu [27] REALITY DOMAIN (atur domain + kunci)"
+echo "  ZiVPN UDP      : menu [28] ZIVPN UDP (pasang dari rilis resmi)"
+echo "  Bot Telegram   : menu [24] MENU BOT VIP (token di VPS saja)"
 echo "  Password root  : TIDAK diubah script, tetap password lama Anda"
 echo "  Login root     : tetap bisa pakai password (port 22)"
 echo "  Akun SSH       : dibuat lewat perintah  menu"
 echo "============================================================"
 if [[ "$SSL_MODE" != "letsencrypt" ]]; then
-  warn "SSL masih self-signed. Arahkan domain ke $PUBLIC_IP lalu jalankan menu > Ganti domain/SSL."
+  warn "SSL masih self-signed. Arahkan domain ke $PUBLIC_IP lalu jalankan menu [18] SET DOMAIN."
 fi
 warn "Login password root AKTIF: root tetap bisa login pakai password."
 warn "Password root TIDAK diubah oleh script ini."

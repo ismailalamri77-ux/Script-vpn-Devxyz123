@@ -59,7 +59,13 @@ Jangan kirim isi file itu ke siapa pun.
 === 7. BUAT AKUN PERTAMA ===
 Ketik perintah: menu
 Tekan Enter.
-Pilih 2 untuk akun VMess.
+Di atas menu tampil panel info server DEVXYZ123 TUNNELING:
+OS, core, RAM, uptime, domain, IP VPS, ISP, kota, region,
+negara, tanggal, jam, client devxyz123, status Active,
+Exp Script Permanen / Tanpa Masa Aktif, versi DevXYZ123 2026.
+Menu tampil 3 kolom berwarna nomor [01] sampai [28].
+Status layanan ON/OFF ada di atas menu.
+Pilih 02 untuk akun VMess.
 Pilih 1 untuk buat akun.
 Isi nama akun, contoh hp1.
 Isi masa aktif, contoh 30.
@@ -77,7 +83,7 @@ Network pilih ws, path isi /vmess atau /vless atau /trojan.
 TLS aktifkan.
 Simpan, lalu tekan sambungkan.
 Untuk WireGuard pasang aplikasi WireGuard resmi.
-Di VPS ketik menu, pilih 6, lalu pilih 1.
+Di VPS ketik menu, pilih 01, lalu pilih 4, lalu pilih 1.
 Isi nama client, contoh hp1.
 QR code muncul di layar terminal.
 Di aplikasi WireGuard tekan tambah, pilih scan QR code.
@@ -92,7 +98,7 @@ Login password root tetap aktif setelah install.
 Password root tidak diubah oleh script ini.
 Wajib password root kuat, jangan dibagikan ke siapa pun.
 Akun SSH biasa dibuat lewat menu, password-nya beda dari root.
-Kalau ada layanan gagal, buka menu lalu pilih 8 status layanan.
+Kalau ada layanan gagal, buka menu lalu pilih 12 RUNNING CEK.
 Script ini belum diuji di VPS asli Anda, coba di VPS baru dulu.
 
 === 10. BEBAS INSTALL, TANPA MASA AKTIF ===
@@ -126,3 +132,38 @@ Isi password baru, tekan Enter.
 Isi sekali lagi password yang sama, tekan Enter.
 Saat mengetik password layar tidak menampilkan huruf, itu normal.
 Ringkasan akun ada di file /root/akun-vps.txt.
+
+=== 12. DAFTAR MENU [01]-[28] ===
+01 MENU SSH VIP: akun SSH, WireGuard QR, Hysteria2.
+02 MENU VMESS, 03 MENU VLESS, 04 MENU TROJAN, 05 MENU SHADOW.
+06 MENU TRIAL: akun percobaan 1 hari.
+07 CEK RAM/CPU, 08 DELL ALL EXP hapus akun expired.
+09 AUTO REBOOT, 10 MENU PORT, 11 SPEEDTEST, 12 RUNNING CEK.
+13 CLEAR LOG, 14 STOP SERVICE, 15 BCKP/RSTR backup restore.
+16 REBOOT VPS, 17 RESTART VPS restart layanan saja.
+18 SET DOMAIN, 19 CERT SSL, 20 NAMESERVER NS SlowDNS.
+21 CLEAR CACHE, 22 CEK BANDWITH, 23 UP SCRIPT.
+24 MENU BOT VIP: bot Telegram admin.
+25 CHANGE BANNER, 26 UPDATE KERNEL.
+27 REALITY DOMAIN: VLESS Reality port 8443.
+28 ZIVPN UDP: pasang dan buat akun ZiVPN.
+Akun expired dihapus otomatis tiap hari jam 00:05.
+Ketik nomor menu contoh 1 atau 01, lalu Enter.
+Ketik 00 untuk keluar dari menu.
+
+=== 13. REALITY, ZIVPN, BOT TELEGRAM ===
+Reality: menu 27, pilih 4, isi domain tujuan contoh www.microsoft.com.
+Kunci Reality dibuat di VPS, PrivateKey jangan dibagikan.
+Lalu menu 27 pilih 1 untuk buat akun Reality.
+Di aplikasi isi port 8443, flow xtls-rprx-vision, security reality.
+Isi SNI, PublicKey, dan ShortId dari tampilan menu.
+ZiVPN: menu 28, pilih 4 untuk memasang dari rilis resmi proyeknya.
+Lalu menu 28 pilih 1 untuk buat akun ZiVPN berupa password.
+Di aplikasi ZiVPN menu UDP isi host VPS dan password itu.
+Setelah reboot, aturan port ZiVPN bisa hilang.
+Jalankan menu 28 pilihan 4 lagi untuk memasangnya kembali.
+Bot Telegram: buat bot lewat BotFather di Telegram.
+Menu 24 pilih 1, tempel token di terminal VPS saja.
+Jangan kirim token bot ke chat mana pun.
+Isi ID Telegram Anda, lalu kirim /start ke bot Anda.
+Perintah bot: /status, /akun, /info.
