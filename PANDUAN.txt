@@ -1,0 +1,94 @@
+PANDUAN SCRIPT VPS PROFESIONAL DARI HP
+Satu langkah satu baris. Ikuti dari atas ke bawah.
+
+=== 1. SEWA VPS ===
+Pilih penyedia VPS yang Anda percaya.
+Pilih lokasi Singapura supaya ping rendah.
+Pilih sistem operasi Ubuntu 22.04 atau 24.04.
+Pilih RAM minimal 1 GB, lebih bagus 2 GB.
+Selesaikan pembayaran.
+Catat IP VPS, username root, dan password root dari email/panel.
+Jangan bagikan password root ke siapa pun.
+
+=== 2. ARAHKAN DOMAIN KE VPS ===
+Buka panel DNS domain Anda, contoh Cloudflare.
+Buat record A baru.
+Nama isi: vps
+Isi alamat: IP VPS Anda.
+Kalau pakai Cloudflare, matikan proxy, pilih DNS only.
+Hasilnya domain seperti vps.contoh.com mengarah ke VPS.
+Tunggu 5 sampai 15 menit.
+Kalau belum punya domain, lewati bagian ini.
+Tanpa domain SSL jadi self-signed, aplikasi memberi peringatan.
+
+=== 3. LOGIN SSH DARI HP ===
+Pasang aplikasi Termius atau Termux dari Play Store.
+Di Termius, buat host baru.
+Hostname isi IP VPS Anda.
+Username isi root.
+Password isi password root dari penyedia VPS.
+Tekan Connect.
+Kalau muncul pertanyaan sidik jari server, terima.
+Anda masuk ke terminal VPS.
+
+=== 4. UPLOAD SCRIPT KE GITHUB BARU ===
+Buat repo GitHub baru, contoh nama script-vps-profesional.
+Upload file install.sh dan menu.sh ke repo itu.
+Jangan upload file akun, config, atau backup ke GitHub.
+Catat username GitHub dan nama repo Anda.
+
+=== 5. JALANKAN INSTALL ===
+Di terminal VPS, tempel perintah ini.
+Ganti USERNAME dan REPO dengan punya Anda sendiri.
+wget -O install.sh https://raw.githubusercontent.com/USERNAME/REPO/main/install.sh && wget -O menu.sh https://raw.githubusercontent.com/USERNAME/REPO/main/menu.sh && chmod +x install.sh menu.sh && ./install.sh
+Tekan Enter.
+Tunggu proses update dan pemasangan, bisa beberapa menit.
+Jangan tutup aplikasi selama install berjalan.
+
+=== 6. JAWAB PERTANYAAN INSTALLER ===
+Pertanyaan domain: isi vps.contoh.com punya Anda.
+Kalau tidak punya domain, kosongkan lalu Enter.
+Pertanyaan email: isi email Anda yang aktif.
+Pertanyaan SlowDNS: jawab tidak, lalu Enter.
+SlowDNS lambat, hanya untuk keadaan darurat.
+Tunggu sampai muncul tulisan INSTALL SELESAI.
+Ringkasan akun ada di file /root/akun-vps.txt.
+Lihat isinya dengan perintah: cat /root/akun-vps.txt
+Jangan kirim isi file itu ke siapa pun.
+
+=== 7. BUAT AKUN PERTAMA ===
+Ketik perintah: menu
+Tekan Enter.
+Pilih 2 untuk akun VMess.
+Pilih 1 untuk buat akun.
+Isi nama akun, contoh hp1.
+Isi masa aktif, contoh 30.
+Catat address, port, UUID, path yang ditampilkan.
+Tekan Enter untuk kembali ke menu.
+Pilih 0 untuk keluar dari menu.
+
+=== 8. IMPOR KE APLIKASI DI HP ===
+Untuk VMess/VLESS/Trojan pasang aplikasi v2rayNG.
+Di v2rayNG tekan tombol tambah, pilih isi manual.
+Isi address dengan domain VPS Anda.
+Isi port 443.
+Isi UUID atau password dari menu tadi.
+Network pilih ws, path isi /vmess atau /vless atau /trojan.
+TLS aktifkan.
+Simpan, lalu tekan sambungkan.
+Untuk WireGuard pasang aplikasi WireGuard resmi.
+Di VPS ketik menu, pilih 6, lalu pilih 1.
+Isi nama client, contoh hp1.
+QR code muncul di layar terminal.
+Di aplikasi WireGuard tekan tambah, pilih scan QR code.
+Arahkan kamera ke QR di layar.
+Aktifkan tunnel WireGuard.
+Cek IP berubah dengan membuka situs cek IP di browser.
+
+=== 9. KEAMANAN ===
+Jangan bagikan password, UUID, private key, atau QR ke orang lain.
+Jangan upload akun dan backup ke GitHub publik.
+Root hanya bisa login pakai kunci SSH setelah install.
+Buat akun SSH biasa lewat menu untuk login berikutnya.
+Kalau ada layanan gagal, buka menu lalu pilih 8 status layanan.
+Script ini belum diuji di VPS asli Anda, coba di VPS baru dulu.
